@@ -7,20 +7,25 @@
   "main": "index.js",
   "scripts": {
     "dev": "tsx src/index.ts",
+    "dev:api": "tsx watch --env-file=.env src/server.ts",
+    "llm:hello": "tsx --env-file=.env src/llm/hello.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "test": "node --import tsx --test tests/catalogue.test.ts tests/change-detection.test.ts tests/snapshot.test.ts"
-  },
+    "start:api": "node --env-file=.env dist/server.js",
+    "test": "node --import tsx --test tests/*.test.ts"
+},
   "keywords": [],
   "author": "",
   "license": "ISC",
   "devDependencies": {
+    "@types/express": "^5.0.6",
     "@types/node": "^26.6.5",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   },
   "dependencies": {
     "cheerio": "^1.2.0",
+    "express": "^5.3.0",
     "openai": "^7.71.0",
     "zod": "^4.6.7"
   }
