@@ -2,8 +2,14 @@ import * as cheerio from "cheerio"
 import { mkdir, readFile, writeFile} from "node:fs/promises";
 import { join } from "node:path"; 
 import{ z } from "zod";
-//the above tools imimorted are need ed to create acache directory
+import { extractCatalogue } from "./catalogue.js";
 
+//the above tools imimorted are need ed to create acache directory
+import { createChangeReport } from "./snapshot.js";
+import {
+    calculateDashboardStats,
+    renderDashboardHtml
+} from "./dashboard.js";
 const runStartedAt = new Date();
 const runStartedMs = Date.now();
 
@@ -172,28 +178,6 @@ async function getPageHtml(
 }
 
 
-function extractCatalogue(html: string, pageUrl: string) {
-    const $ = cheerio.load(html);
-    const bookLinks: string[] = [];
-
-    $("article.product_pod h3 a").each((index, element) => {
-        const href = $(element).attr("href");
-
-        if (href) {
-            const absoluteUrl = new URL(href, pageUrl).href;
-            bookLinks.push(absoluteUrl);
-        }
-    });
-
-    const nextHref = $("li.next a").attr("href");
-
-    const nextPageUrl = nextHref
-        ? new URL(nextHref, pageUrl).href
-        : null;
-
-    return { bookLinks, nextPageUrl };
-}
-
 function cleanDescription(text: string): string | null {
     const cleanedText = text
         .replace(/\s+/g, " ")
@@ -360,6 +344,7 @@ for(const record of rawRecords){
 }
 await mkdir("output",{recursive:true});
 
+await createChangeReport(validBooks);
 await writeFile(
     "output/books.json",
     JSON.stringify(validBooks,null,2),
@@ -388,6 +373,16 @@ await writeFile(
     JSON.stringify(runReport, null, 2),
     "utf-8"
 );
+const dashboardStats = calculateDashboardStats(validBooks, runReport);
+const dashboardHtml = renderDashboardHtml(dashboardStats);
+
+await writeFile(
+    "output/dashboard.html",
+    dashboardHtml,
+    "utf-8"
+);
+
+console.log("Saved dashboard to output/dashboard.html");
 
 console.log("Saved run report to output/run-report.json");
 
