@@ -157,3 +157,40 @@ npm run build
 ```
 
 The API uses Zod for runtime validation, TypeScript for static type safety, and separate route and service layers to maintain separation of concerns.
+
+## Live LLM Integration — Prompt v1
+
+The enrichment API supports two execution modes:
+
+- `LLM_STUB=1`: Returns deterministic enrichment results without external LLM requests.
+- `LLM_STUB=0`: Uses OpenRouter to generate book enrichment results.
+
+### Implementation
+
+- Versioned system prompt stored in `prompts/book-enrichment-v1.md`.
+- Reusable LLM client using the OpenAI SDK.
+- Asynchronous prompt loading.
+- Separation of system instructions and user-provided book metadata.
+- Input validation before external API requests.
+- Explicit request timeout and disabled automatic SDK retries.
+
+### Manual Test Results
+
+| Scenario | Result |
+|---|---|
+| Clear book information | Passed |
+| Insufficient information | Passed |
+| Contradictory information | Passed |
+| Invalid input rejection | Passed |
+| Stub mode | Passed |
+
+### Observed Response Times
+
+- Basic LLM connectivity test: 1,767 ms.
+- Book enrichment service test: 7,702 ms.
+
+These are individual observations, not average latency measurements.
+
+### Current Limitations
+
+Live mode temporarily returns raw AI-generated text for development testing. Structured output parsing, schema validation, automatic repair, quarantine handling and comprehensive reliability controls will be introduced in subsequent stages.

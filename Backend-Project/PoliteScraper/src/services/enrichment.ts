@@ -1,4 +1,7 @@
 import type { EnrichmentInput,EnrichmentOutput } from "../schemas/enrichment.js";
+import { complete } from "../llm/client.js";
+import { loadEnrichmentPrompt } from "../llm/prompt-loader.js";
+
 
 export async function enrichBook(
     input: EnrichmentInput
@@ -24,4 +27,16 @@ export async function enrichBook(
     confidence,
     needs_review
 };
+}
+
+export async function enrichBookLive(
+    input: EnrichmentInput
+): Promise<string> {
+    const prompt = await loadEnrichmentPrompt();
+
+    const userInput = JSON.stringify(input);
+
+    const response = await complete(prompt, userInput);
+
+    return response;
 }
