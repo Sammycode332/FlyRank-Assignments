@@ -1,7 +1,8 @@
 import type { EnrichmentInput,EnrichmentOutput } from "../schemas/enrichment.js";
 import { complete } from "../llm/client.js";
 import { loadEnrichmentPrompt } from "../llm/prompt-loader.js";
-
+import { validateWithRepair } from "../llm/response-parser.js";
+import { enforceEnrichmentRules } from "./enrichment-rules.js";
 
 export async function enrichBook(
     input: EnrichmentInput
@@ -31,12 +32,33 @@ export async function enrichBook(
 
 export async function enrichBookLive(
     input: EnrichmentInput
-): Promise<string> {
+): Promise<EnrichmentOutput> {
     const prompt = await loadEnrichmentPrompt();
-
     const userInput = JSON.stringify(input);
 
     const response = await complete(prompt, userInput);
 
-    return response;
+    const validatedOutput = await validateWithRepair(
+        response,
+        async (validationError) => {
+            const repairPrompt = `${prompt}
+
+Your previous response failed validation.
+
+Correct the response using the validation errors provided.
+Return ONLY valid JSON matching the required output schema.
+Do not include Markdown fences or explanations.
+Do not invent information that is not present in the original input.`;
+
+            const repairInput = JSON.stringify({
+                original_input: input,
+                invalid_response: response,
+                validation_errors: validationError
+            });
+
+            return complete(repairPrompt, repairInput);
+        }
+    );
+
+    return enforceEnrichmentRules(input, validatedOutput);
 }

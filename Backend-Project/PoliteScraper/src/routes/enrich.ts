@@ -22,7 +22,7 @@ router.post("/", async (req: Request, res: Response) => {
     if(isLive){
         const response = await enrichBookLive(result.data)
 
-        return res.status(200).type("text/plain").send(response)
+        return res.status(200).json(response)
     }
     const enrichedBook = await enrichBook(result.data);
     const output = enrichmentOutputSchema.safeParse(enrichedBook)
