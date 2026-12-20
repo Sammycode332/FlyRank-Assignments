@@ -2,6 +2,16 @@ import { enrichmentOutputSchema } from "../schemas/enrichment.js";
 
 import type { EnrichmentOutput } from "../schemas/enrichment.js";
 
+export class EnrichmentRepairError extends Error{
+    constructor(
+        public readonly originalOutput: string,
+        public readonly failedOutput: string,
+        public readonly validationError: string
+    ){
+        super("LLM response remained invalid after one repair attempt")
+        this.name = "EnrichmentRepairError"
+    }
+}
 export function cleanLLMResponse(raw: string): string {
 
     let cleaned = raw.trim()
@@ -52,6 +62,14 @@ export async function validateWithRepair(
 
         const repairedResponse = await repair(validationError)
 
-        return validateLLMResponse(repairedResponse)
+        try {
+            return validateLLMResponse(repairedResponse);
+        } catch (finalError) {
+            throw new EnrichmentRepairError(
+                raw,
+                repairedResponse,
+                finalError instanceof Error ? finalError.message : "Unknown validation error"
+            )
+        }
     }
 }

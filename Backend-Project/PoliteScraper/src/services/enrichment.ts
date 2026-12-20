@@ -1,9 +1,10 @@
 import type { EnrichmentInput,EnrichmentOutput } from "../schemas/enrichment.js";
 import { complete } from "../llm/client.js";
 import { loadEnrichmentPrompt } from "../llm/prompt-loader.js";
-import { validateWithRepair } from "../llm/response-parser.js";
+import { validateWithRepair,EnrichmentRepairError} from "../llm/response-parser.js";
 import { enforceEnrichmentRules } from "./enrichment-rules.js";
-
+import { writeQuarantine } from "../llm/quarantine.js";
+import { PROMPT_VERSION } from "../llm/prompt-loader.js";
 export async function enrichBook(
     input: EnrichmentInput
 ): Promise<EnrichmentOutput> {
@@ -38,10 +39,11 @@ export async function enrichBookLive(
 
     const response = await complete(prompt, userInput);
 
-    const validatedOutput = await validateWithRepair(
-        response,
-        async (validationError) => {
-            const repairPrompt = `${prompt}
+    try {
+        const validatedOutput = await validateWithRepair(
+            response,
+            async (validationError) => {
+                const repairPrompt = `${prompt}
 
 Your previous response failed validation.
 
@@ -50,15 +52,34 @@ Return ONLY valid JSON matching the required output schema.
 Do not include Markdown fences or explanations.
 Do not invent information that is not present in the original input.`;
 
-            const repairInput = JSON.stringify({
-                original_input: input,
-                invalid_response: response,
-                validation_errors: validationError
-            });
+                const repairInput = JSON.stringify({
+                    original_input: input,
+                    invalid_response: response,
+                    validation_errors: validationError
+                });
 
-            return complete(repairPrompt, repairInput);
+                return complete(repairPrompt, repairInput);
+            }
+        );
+
+        return enforceEnrichmentRules(input, validatedOutput);
+
+    } catch (error) {
+        if (error instanceof EnrichmentRepairError) {
+            try {
+                await writeQuarantine({
+                    timestamp: new Date().toISOString(),
+                    input,
+                    original_output: error.originalOutput,
+                    raw_output: error.failedOutput,
+                    validation_error: error.validationError,
+                    prompt_version: PROMPT_VERSION
+                });
+            } catch (logError) {
+                console.error("Failed to write quarantine record:", logError);
+            }
         }
-    );
 
-    return enforceEnrichmentRules(input, validatedOutput);
+        throw error;
+    }
 }

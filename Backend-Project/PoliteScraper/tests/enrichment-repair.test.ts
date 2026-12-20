@@ -3,8 +3,10 @@ import { test } from "node:test";
 // @ts-ignore
 import assert from "node:assert/strict";
 
-import { validateWithRepair } from "../src/llm/response-parser.js";
-
+import {
+    validateWithRepair,
+    EnrichmentRepairError
+} from "../src/llm/response-parser.js";
 const validOutput = JSON.stringify({
     category: "technology",
     summary: "An introduction to programming.",
@@ -50,8 +52,7 @@ test("repairs invalid output exactly once", async () => {
     assert.equal(result.confidence, 0.95);
     assert.equal(repairCalls, 1);
 });
-
-test("rejects output when repair also fails", async () => {
+test("throws EnrichmentRepairError when repair also fails", async () => {
     let repairCalls = 0;
 
     await assert.rejects(
@@ -61,7 +62,14 @@ test("rejects output when repair also fails", async () => {
                 repairCalls++;
                 return invalidOutput;
             }
-        )
+        ),
+        (error: unknown) => {
+            assert.ok(error instanceof EnrichmentRepairError);
+            assert.equal(error.originalOutput, invalidOutput);
+            assert.equal(error.failedOutput, invalidOutput);
+            assert.ok(error.validationError.length > 0);
+            return true;
+        }
     );
 
     assert.equal(repairCalls, 1);

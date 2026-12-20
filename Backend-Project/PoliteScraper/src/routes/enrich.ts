@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
-
+import { EnrichmentRepairError } from "../llm/response-parser.js";
 import {
     enrichmentInputSchema,
     enrichmentOutputSchema
@@ -34,9 +34,16 @@ router.post("/", async (req: Request, res: Response) => {
     }
     return res.status(200).json(output.data)
    }catch(error){
-    console.error("Enrichment failed:",error)
+    if(error instanceof EnrichmentRepairError){
+        return res.status(422).json({
+            message: "Enrichment failed after one repair attempt. Invalid output has been quarantined"
+        })
+        
+    }
+    console.error("Enrichment failed:",error);
+
     return res.status(500).json({
-        message:"Enrichment failed"
+        message: "Enrichment failed"
     })
 }
 });
