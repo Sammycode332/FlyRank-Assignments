@@ -5,7 +5,7 @@ import {
     enrichmentInputSchema,
     enrichmentOutputSchema
 } from "../schemas/enrichment.js";
-
+import Anthropic from "@anthropic-ai/sdk";
 import { enrichBook,enrichBookLive } from "../services/enrichment.js";
 const router = Router();
 
@@ -17,6 +17,11 @@ router.post("/", async (req: Request, res: Response) => {
         message:"Invalid input",
         errors: result.error.issues})
    }
+   if (process.env.LLM_ENABLED === "false") {
+    return res.status(503).json({
+        message: "LLM service is currently disabled."
+    });
+    }
     const isLive = process.env.LLM_STUB === "0"
 
     if(isLive){
@@ -24,6 +29,7 @@ router.post("/", async (req: Request, res: Response) => {
 
         return res.status(200).json(response)
     }
+
     const enrichedBook = await enrichBook(result.data);
     const output = enrichmentOutputSchema.safeParse(enrichedBook)
 
@@ -39,6 +45,11 @@ router.post("/", async (req: Request, res: Response) => {
             message: "Enrichment failed after one repair attempt. Invalid output has been quarantined"
         })
         
+    }
+    if (error instanceof Anthropic.APIConnectionTimeoutError){
+        return res.status(504).json({
+            message: "The AI provider took too long to respond. Please try again"
+        })
     }
     console.error("Enrichment failed:",error);
 

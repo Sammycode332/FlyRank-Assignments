@@ -32,20 +32,22 @@ test("quarantines output when the LLM repair also fails", async () => {
                 "Content-Type": "application/json"
             });
 
-            res.end(JSON.stringify({
-                id: "mock-response",
-                object: "chat.completion",
-                created: Date.now(),
-                model: "mock-model",
-                choices: [{
-                    index: 0,
-                    message: {
-                        role: "assistant",
-                        content: invalidOutput
-                    },
-                    finish_reason: "stop"
-                }]
-            }));
+           res.end(JSON.stringify({
+            id: "mock-response",
+            type: "message",
+            role: "assistant",
+            model: "mock-model",
+            content: [{
+                type: "text",
+                text: invalidOutput
+            }],
+            stop_reason: "end_turn",
+            stop_sequence: null,
+            usage: {
+                input_tokens: 100,
+                output_tokens: 50
+            }
+        }));
         });
     });
 
@@ -53,11 +55,11 @@ test("quarantines output when the LLM repair also fails", async () => {
     const originalDirectory = process.cwd();
 
     const previousEnvironment = {
-        apiKey: process.env.OPENROUTER_API_KEY,
-        baseURL: process.env.LLM_BASE_URL,
-        model: process.env.LLM_MODEL,
-        stub: process.env.LLM_STUB
-    };
+    apiKey: process.env.ANTHROPIC_API_KEY,
+    baseURL: process.env.LLM_BASE_URL,
+    model: process.env.LLM_MODEL,
+    stub: process.env.LLM_STUB
+};
 
     try {
         await new Promise<void>(resolve => {
@@ -70,9 +72,9 @@ test("quarantines output when the LLM repair also fails", async () => {
 
         process.chdir(directory);
 
-        process.env.OPENROUTER_API_KEY = "mock-key";
-        process.env.LLM_BASE_URL = `http://127.0.0.1:${address.port}/v1`;
-        process.env.LLM_MODEL = "mock-model";
+        process.env.ANTHROPIC_API_KEY = "mock-key";
+        process.env.LLM_BASE_URL = `http://127.0.0.1:${address.port}`;
+        process.env.LLM_MODEL = "claude-haiku-5-5";
         process.env.LLM_STUB = "0";
 
         await assert.rejects(
@@ -101,23 +103,23 @@ test("quarantines output when the LLM repair also fails", async () => {
         process.chdir(originalDirectory);
 
         if (previousEnvironment.apiKey === undefined) {
-            delete process.env.OPENROUTER_API_KEY;
+            delete process.env.ANTHROPIC_API_KEY;
         } else {
-            process.env.OPENROUTER_API_KEY = previousEnvironment.apiKey;
+            process.env.ANTHROPIC_API_KEY = previousEnvironment.apiKey;
         }
-
+        
         if (previousEnvironment.baseURL === undefined) {
             delete process.env.LLM_BASE_URL;
         } else {
             process.env.LLM_BASE_URL = previousEnvironment.baseURL;
         }
-
+        
         if (previousEnvironment.model === undefined) {
             delete process.env.LLM_MODEL;
         } else {
             process.env.LLM_MODEL = previousEnvironment.model;
         }
-
+        
         if (previousEnvironment.stub === undefined) {
             delete process.env.LLM_STUB;
         } else {

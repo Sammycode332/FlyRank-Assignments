@@ -30,7 +30,19 @@ export async function enrichBook(
     needs_review
 };
 }
-
+function logLLMUsage(
+    usage: Awaited<ReturnType<typeof complete>>,
+    isRepair: boolean
+): void {
+    console.log(JSON.stringify({
+        prompt_version: PROMPT_VERSION,
+        model: usage.model,
+        input_tokens: usage.inputTokens,
+        output_tokens: usage.outputTokens,
+        duration_ms: usage.durationMs,
+        repair: isRepair
+    }));
+}
 export async function enrichBookLive(
     input: EnrichmentInput
 ): Promise<EnrichmentOutput> {
@@ -38,10 +50,10 @@ export async function enrichBookLive(
     const userInput = JSON.stringify(input);
 
     const response = await complete(prompt, userInput);
-
+    logLLMUsage(response, false);
     try {
         const validatedOutput = await validateWithRepair(
-            response,
+            response.content,
             async (validationError) => {
                 const repairPrompt = `${prompt}
 
@@ -54,11 +66,14 @@ Do not invent information that is not present in the original input.`;
 
                 const repairInput = JSON.stringify({
                     original_input: input,
-                    invalid_response: response,
+                    invalid_response: response.content,
                     validation_errors: validationError
                 });
 
-                return complete(repairPrompt, repairInput);
+                const repairResponse = await complete(repairPrompt, repairInput);
+
+                logLLMUsage(repairResponse, true);
+                return repairResponse.content;
             }
         );
 
