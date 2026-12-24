@@ -5,6 +5,22 @@ import { validateWithRepair,EnrichmentRepairError} from "../llm/response-parser.
 import { enforceEnrichmentRules } from "./enrichment-rules.js";
 import { writeQuarantine } from "../llm/quarantine.js";
 import { PROMPT_VERSION } from "../llm/prompt-loader.js";
+import { createHash } from "node:crypto";
+const enrichmentCache = new Map<string, EnrichmentOutput>();
+const MAX_CACHE_ENTRIES = 500;
+
+function getCacheKey(input: EnrichmentInput): string {
+    return createHash("sha256")
+        .update(JSON.stringify({
+            prompt_version: PROMPT_VERSION,
+            input
+        }))
+        .digest("hex");
+}
+
+function cloneOutput(output: EnrichmentOutput): EnrichmentOutput {
+    return JSON.parse(JSON.stringify(output)) as EnrichmentOutput;
+}
 export async function enrichBook(
     input: EnrichmentInput
 ): Promise<EnrichmentOutput> {
@@ -49,6 +65,13 @@ export async function enrichBookLive(
     const prompt = await loadEnrichmentPrompt();
     const userInput = JSON.stringify(input);
 
+    const cacheKey = getCacheKey(input);
+    const cachedOutput = enrichmentCache.get(cacheKey);
+    
+    if (cachedOutput) {
+        console.log("LLM cache hit");
+        return cloneOutput(cachedOutput);
+    }
     const response = await complete(prompt, userInput);
     logLLMUsage(response, false);
     try {
@@ -77,7 +100,19 @@ Do not invent information that is not present in the original input.`;
             }
         );
 
-        return enforceEnrichmentRules(input, validatedOutput);
+        const finalOutput = enforceEnrichmentRules(input, validatedOutput);
+
+        if (enrichmentCache.size >= MAX_CACHE_ENTRIES) {
+            const oldestKey = enrichmentCache.keys().next().value;
+        
+            if (oldestKey !== undefined) {
+                enrichmentCache.delete(oldestKey);
+            }
+        }
+        
+        enrichmentCache.set(cacheKey, cloneOutput(finalOutput));
+        
+        return finalOutput;
 
     } catch (error) {
         if (error instanceof EnrichmentRepairError) {
