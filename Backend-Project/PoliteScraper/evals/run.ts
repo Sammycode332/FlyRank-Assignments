@@ -112,7 +112,11 @@ async function runEvaluations(): Promise<void> {
         }
 
         const passed = schemaValid && failures.length === 0;
-
+        if (!passed && parsed.success) {
+            console.log(
+                `  - Actual response: ${JSON.stringify(parsed.data)}`
+            );
+        }
         if (passed) {
             behaviourPassed++;
         }

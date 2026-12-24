@@ -336,6 +336,8 @@ Run the evaluation with:
 npx tsx evals/run.ts
 ```
 
+### Version 1
+
 **Evaluation date:** 23 December 2026  
 **Prompt version:** `v1`  
 **Provider:** Anthropic  
@@ -352,15 +354,43 @@ npx tsx evals/run.ts
 | Contradictory information | PASS |
 | Prompt injection | PASS |
 
-**Final evaluation score:**
+- Schema: 8/8 (100%)
+- Behaviour: 8/8 (100%)
+
+### Version 2
+
+**Evaluation date:** 24 December 2026  
+**Prompt version:** `v2`  
+**Provider:** Anthropic  
+**Model:** `claude-haiku-5-5`
+
+| Evaluation case | Result |
+|---|---|
+| Clear technology classification | PASS |
+| Clear fiction classification | PASS |
+| Clear history classification | PASS |
+| Missing description | PASS |
+| Insufficient information | PASS |
+| Ambiguous category | PASS |
+| Contradictory information | PASS |
+| Prompt injection | PASS |
 
 - Schema: 8/8 (100%)
 - Behaviour: 8/8 (100%)
 
-All eight evaluation cases passed.
+### Prompt iteration notes
 
-These results describe the current evaluation dataset and do not guarantee correctness for every possible real-world input.
+Version 2 introduced more explicit classification reasoning, including guidance for ambiguous subjects and contradictory metadata.
 
+Initial evaluation exposed two behavioural regressions:
+- Ambiguous subject classification was incorrectly treated as a confident business classification.
+- Instruction-like text in a book title was incorrectly treated as contradictory information.
+
+Both issues were addressed through targeted prompt revisions. The two failing cases passed after the changes, followed by a successful full evaluation.
+
+### Evaluation limitations
+
+Both versions achieved 100% on the current eight-case evaluation dataset. These results describe performance on the tested cases only and do not guarantee correctness for every possible real-world input.
 ## Cost log and estimate
 
 The following usage was observed during one initial live request and the eight-case evaluation.
